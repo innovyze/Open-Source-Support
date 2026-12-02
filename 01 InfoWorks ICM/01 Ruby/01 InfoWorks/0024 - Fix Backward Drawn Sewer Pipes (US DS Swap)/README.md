@@ -71,6 +71,18 @@ For each conduit the fix script actually applies:
 
 `ADSK` is the default flag value; change `FLAG_VALUE` at the top of `UI_fix_script.rb` to match your organization's convention.
 
+### Before / after example
+
+GeoPlan long-section view of the same stretch of pipe, before and after running `UI_fix_script.rb`. Note the direction arrows above the profile: before the fix they point the wrong way on several links; after the fix they all point consistently downstream.
+
+**Before** — several links have their `US node ID`/`DS node ID` (and therefore their link ID, since the ID is derived from `us_node_id`) backward relative to the actual flow direction shown by the ground profile:
+
+![Before fix](images/before.png)
+
+**After** — the `US node ID`/`DS node ID` for those links have been swapped to match the true flow direction, and the link IDs changed accordingly. The **blue-highlighted cells are the fields the fix script just flagged `ADSK`** (`us_node_id`/`ds_node_id`) — the invert level rows are untouched, exactly as described above:
+
+![After fix](images/after.png)
+
 ## Limitations / out of scope
 
 - **Complex, looped systems with multiple interconnected outfalls are not well handled.** This tool uses a simple hop-count heuristic, not true network-flow or loop-aware routing. Parallel relief sewers, CSO/overflow interconnections, and cross-connected drainage basins all produce pipes the trace cannot confidently classify — those fall into `ambiguous` and are left for manual review rather than being auto-fixed. The more interconnected/looped the system, the larger that `ambiguous` bucket is likely to be, and the less of the network this tool can resolve on its own. See "Multiple outfalls and loops" above.
