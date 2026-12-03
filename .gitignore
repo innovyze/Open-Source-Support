@@ -36,4 +36,6 @@ Thumbs.db
 *.tmp
 *.bak
 
+# IDE / assistant local config
 .claude/
+.cursor/
