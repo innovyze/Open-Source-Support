@@ -2,14 +2,19 @@
 
 InfoWorks (`hw_*`) UI scripts to find and fix sewer pipes that were drawn backward in GIS. When a pipe is digitized backward, ICM imports its `us_node_id`/`ds_node_id` swapped relative to the real flow direction.
 
-## Overview
+## Overview & Usage
 
-Two companion scripts:
+Two companion scripts, sharing [lib_backward_pipe_trace.rb](lib_backward_pipe_trace.rb) so detection logic can never drift between the audit and fix steps:
 
 1. **[UI_audit_script.rb](UI_audit_script.rb)** - read-only. Traces the network, selects every trace-confirmed backward pipe on the GeoPlan, and prints a summary count plus a list of any ambiguous/undetermined conduits that need manual review.
 2. **[UI_fix_script.rb](UI_fix_script.rb)** - acts only on the (reviewed) GeoPlan selection. Swaps the US/DS node IDs and pipe geometry, and flags the changed fields.
 
-Both scripts share [lib_backward_pipe_trace.rb](lib_backward_pipe_trace.rb) so detection logic can never drift between the audit and fix steps.
+To run them:
+
+1. Open an InfoWorks network. Optionally select known-correct outfalls on the GeoPlan.
+2. Run [UI_audit_script.rb](UI_audit_script.rb).
+3. Review the selection on the GeoPlan. Deselect any pipe you don't want auto-fixed.
+4. Run [UI_fix_script.rb](UI_fix_script.rb). 
 
 ## How backward pipes are detected
 
@@ -31,7 +36,7 @@ The BFS is multi-source, so multiple outfalls / drainage basins are handled auto
 
 **This tool is not well-suited to complex, looped systems with multiple interconnected outfalls.** The failure mode isn't "multiple outfalls" by itself - it's **loops**: parallel relief sewers, CSO/overflow interconnections, cross-connected basins, or any network where more than one outfall can be reached from the same pipe by different routes. Across a loop, two connected nodes' shortest paths to an outfall can differ by 0 or by more than 1, because each side's shortest path may route around the loop differently. The hop-count-delta-must-equal-1 rule catches this and classifies those pipes `ambiguous` rather than fixing them with false confidence.
 
-**In practice, the more interconnected the system (multiple outfalls that share loops, parallel pipes, or overflow cross-connections), the larger the** `ambiguous` **bucket will be, and the less of the network this tool can resolve automatically.** A combined or heavily looped collection system may leave a substantial fraction of backward pipes unclassified. Treat this tool as a first pass for such networks: review the `ambiguous` list carefully (see "Usage" below for how it's reported) and expect to trace and correct a meaningful number of pipes by hand, including rerunning the audit with different subsets of outfalls selected on the GeoPlan to try to further resolve particular loops. This tool does not attempt true network-flow or loop-aware routing - it is a simple hop-count heuristic, and loops are fundamentally outside what hop-count alone can resolve.
+**In practice, the more interconnected the system (multiple outfalls that share loops, parallel pipes, or overflow cross-connections), the larger the** `ambiguous` **bucket will be, and the less of the network this tool can resolve automatically.** A combined or heavily looped collection system may leave a substantial fraction of backward pipes unclassified. Treat this tool as a first pass for such networks: review the `ambiguous` list carefully (printed by `UI_audit_script.rb` to the Output window) and expect to trace and correct a meaningful number of pipes by hand, including rerunning the audit with different subsets of outfalls selected on the GeoPlan to try to further resolve particular loops. This tool does not attempt true network-flow or loop-aware routing - it is a simple hop-count heuristic, and loops are fundamentally outside what hop-count alone can resolve.
 
 ## Why inverts are not touched - only node IDs and geometry
 
@@ -52,13 +57,6 @@ This is also why this tool doesn't just use ICM's built-in **"Reverse all select
 | `ambiguous`         | Both ends reachable from an outfall, but hop-count delta is 0 or >1 - loop/parallel path                                                                       | No                        | No (manual review only)                                             |
 | `undetermined`      | Either end not reachable from any outfall (disconnected)                                                                                                       | No                        | No (manual review only)                                             |
 | `excluded_pressure` | Trace says reversed, but `solution_model` is `Pressure`/`ForceMain` (a reverse slope is expected/by design for these, so the trace result is less trustworthy) | No                        | N/A                                                                 |
-
-## Usage
-
-1. Open an InfoWorks network. Optionally select known-correct outfalls on the GeoPlan.
-2. Run [UI_audit_script.rb](UI_audit_script.rb). It selects every `backward` conduit on the GeoPlan and prints a summary count, plus a list of any `ambiguous`/`undetermined` conduits, to the Output window.
-3. **Review the selection on the GeoPlan.** Deselect any pipe you don't want auto-fixed.
-4. Run [UI_fix_script.rb](UI_fix_script.rb). It re-runs the trace independently against the current selection, shows a preview, and asks for confirmation before writing anything.
 
 ## What gets changed and flagged
 
