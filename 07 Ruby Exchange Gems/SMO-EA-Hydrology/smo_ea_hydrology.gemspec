@@ -16,8 +16,6 @@ Gem::Specification.new do |spec|
     No external dependencies. Uses only Ruby stdlib (net/http, uri, json, date).
     Built to support hydraulic modelling and flood risk workflows in the UK.
     Compatible with InfoWorks ICM 2027 embedded Ruby.
-    If this gem saves you time, consider buying Sebastian a coffee at
-    https://buymeacoffee.com/smadrid
   DESC
 
   spec.homepage      = "https://github.com/Sebasmadridmx/smo_ea_hydrology"
