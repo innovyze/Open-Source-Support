@@ -131,11 +131,16 @@ Uses the same **`EXPORT_CONFIG`** as [UI-HTMLReport-AttachmentLinks-ConfiguredTa
 |--------|---------|-----------|
 | **Embed local images in HTML?** | Yes | Inlines image bytes in the HTML (required for offline viewing) |
 | **Embedded image display** | Inline + click → new tab | **Inline thumbnail only**, **link only** (opens data URL in new tab), or **thumbnail wrapped in link** (default) |
+| **Resize embedded images to JPEG thumbnails?** | Yes | On Windows, rescales so the longest edge is at most the pixel limit, then saves as JPEG before base64 (smaller HTML). Off or **max edge 0** embeds full resolution. |
+| **Thumbnail max edge (pixels)** | 480 | Longest side cap; image is not upscaled if already smaller. |
+| **Thumbnail JPEG quality (1–100)** | 75 | Lower values mean smaller files. |
 | **Embed other local files (e.g. PDF)?** | No | PDFs become download links inside the HTML |
 | **Embed local video files in HTML?** | No | Off by default (large); `<video>` when on |
 | **Max embed size per file (MB)** | 8 | Larger or missing files fall back to normal hyperlinks |
 
 **http(s)** URLs are not downloaded — they stay external links. The report header summarises embedded vs linked vs skipped counts. Duplicate paths are embedded once (shared cache).
+
+**Thumbnail resize** uses .NET **System.Drawing** via a short PowerShell helper written under `%TEMP%` (Windows IAM UI only; embedded Ruby has no `Dir.tmpdir`). The HTML stores the JPEG bytes, not the original multi-megapixel file. CSS still limits on-screen size (`max-width` / `max-height`); click-to-open uses the same embedded JPEG. If resize fails, the script falls back to full file bytes (subject to the MB limit). PDF, video, and non-raster paths are unchanged.
 
 Embedded image links use a small **JavaScript** helper (`openEmbeddedMedia`) so left-click opens the image in a new tab reliably (browsers often show a blank tab for direct `target="_blank"` navigation to long `data:` URLs).
 

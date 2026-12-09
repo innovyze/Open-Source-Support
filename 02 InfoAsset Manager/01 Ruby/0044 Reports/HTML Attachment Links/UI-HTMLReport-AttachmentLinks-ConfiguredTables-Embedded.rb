@@ -49,7 +49,8 @@ require 'base64'
 # Bare blob name without ":..." is not supported - pick a mode above.
 #
 # Embedded export (this script): at run time you choose whether to inline
-# images, other files (PDF etc.), and videos. Large files are linked instead
+# images, other files (PDF etc.), and videos. Optional JPEG thumbnail resize
+# (Windows System.Drawing) keeps HTML smaller. Large files are linked instead
 # when over the max size per file. Same :link / attachments:links tokens apply.
 #
 # Optional per-table key embed_image_meta (hash): lines shown under each
@@ -158,6 +159,11 @@ IMAGE_DISPLAY_CHOICES = [
   'Inline thumbnail only',
   'Link only (opens embedded image in new tab)'
 ].freeze
+
+# Raster embed resize (Windows: System.Drawing via PowerShell). Reduces HTML size.
+THUMBNAIL_RESIZE_DEFAULT = true
+THUMBNAIL_MAX_EDGE_DEFAULT = 480
+THUMBNAIL_JPEG_QUALITY_DEFAULT = 75
 
 # Optional fallbacks when db.file_root is empty. Add your UNC workgroup path if needed.
 SNUMBATDATA_CANDIDATES = [
@@ -463,13 +469,212 @@ def embed_allowed_for_path?(path, field_name, embed_ctx)
   false
 end
 
-def data_url_for_local_file(path, max_bytes)
+def windows_platform?
+  RUBY_PLATFORM =~ /mswin|mingw|cygwin/i
+end
+
+# IAM embedded Ruby may not define Dir.tmpdir; use Windows TEMP/TMP or local_root.
+def iam_temp_directory
+  return @iam_temp_directory if defined?(@iam_temp_directory) && !@iam_temp_directory.to_s.strip.empty?
+
+  dir = ''
+  %w[TEMP TMP].each do |key|
+    val = ENV[key].to_s.strip
+    if !val.empty? && File.directory?(val)
+      dir = val
+      break
+    end
+  end
+  if dir.empty?
+    begin
+      lr = WSApplication.local_root.to_s.strip
+      dir = lr if !lr.empty? && File.directory?(lr)
+    rescue
+    end
+  end
+  dir = 'C:\\Temp' if dir.empty?
+  @iam_temp_directory = dir
+rescue
+  @iam_temp_directory = 'C:\\Temp'
+end
+
+def log_thumbnail_issue(message)
+  @thumbnail_issue_logs ||= 0
+  @thumbnail_issue_logs += 1
+  return if @thumbnail_issue_logs > 3
+
+  puts message
+  puts 'Further thumbnail resize messages suppressed.' if @thumbnail_issue_logs == 3
+end
+
+def thumbnail_resize_supported?
+  return false unless windows_platform?
+  return @thumbnail_resize_supported unless @thumbnail_resize_supported.nil?
+
+  @thumbnail_resize_supported = system(
+    'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+    '-Command', 'Add-Type -AssemblyName System.Drawing'
+  )
+rescue
+  @thumbnail_resize_supported = false
+end
+
+def thumbnail_resize_script_path
+  File.join(iam_temp_directory, 'IAM_EmbedThumbnailResize.ps1')
+end
+
+def ensure_thumbnail_resize_script!
+  return false if @thumbnail_script_unavailable
+
+  dir = iam_temp_directory
+  FileUtils.mkdir_p(dir) rescue nil
+  path = thumbnail_resize_script_path
+  if File.file?(path) && File.mtime(path) > (Time.now - 86400)
+    return true
+  end
+
+  body = <<-'PS'
+param(
+  [Parameter(Mandatory = $true)][string]$Source,
+  [Parameter(Mandatory = $true)][string]$Dest,
+  [Parameter(Mandatory = $true)][int]$MaxEdge,
+  [Parameter(Mandatory = $true)][int]$Quality
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+if (-not (Test-Path -LiteralPath $Source)) { exit 2 }
+$quality = [Math]::Max(1, [Math]::Min(100, $Quality))
+$maxEdge = [Math]::Max(1, $MaxEdge)
+$img = [System.Drawing.Image]::FromFile($Source)
+try {
+  $w = $img.Width
+  $h = $img.Height
+  $longest = [Math]::Max($w, $h)
+  $scale = if ($longest -le $maxEdge) { 1.0 } else { $maxEdge / [double]$longest }
+  $nw = [Math]::Max(1, [int][Math]::Round($w * $scale))
+  $nh = [Math]::Max(1, [int][Math]::Round($h * $scale))
+  $bmp = New-Object System.Drawing.Bitmap $nw, $nh
+  try {
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $g.DrawImage($img, 0, 0, $nw, $nh)
+    } finally { $g.Dispose() }
+    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() |
+      Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
+    if (-not $codec) { exit 3 }
+    $ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
+    $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter(
+      [System.Drawing.Imaging.Encoder]::Quality, [long]$quality
+    )
+    $bmp.Save($Dest, $codec, $ep)
+  } finally { $bmp.Dispose() }
+} finally { $img.Dispose() }
+exit 0
+PS
+  if File.respond_to?(:write)
+    File.write(path, body)
+  else
+    File.open(path, 'wb') { |f| f.write(body) }
+  end
+  @thumbnail_script_ready = true
+  true
+rescue => e
+  log_thumbnail_issue("Could not write thumbnail script: #{e.message}")
+  @thumbnail_script_unavailable = true
+  false
+end
+
+def thumbnail_jpeg_bytes(path, max_edge, quality)
+  return nil unless thumbnail_resize_supported?
+  return nil unless ensure_thumbnail_resize_script!
+
+  src = File.expand_path(path.to_s.tr('/', '\\'))
+  return nil unless File.file?(src)
+
+  out = File.join(
+    iam_temp_directory,
+    "iam_embed_thumb_#{rand(1_000_000)}_#{Time.now.to_i}.jpg"
+  )
+  q = [[quality.to_i, 1].max, 100].min
+  edge = [max_edge.to_i, 1].max
+  ps1 = thumbnail_resize_script_path
+  return nil unless File.file?(ps1)
+
+  ok = system(
+    'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+    '-File', ps1, '-Source', src, '-Dest', out, '-MaxEdge', edge.to_s, '-Quality', q.to_s
+  )
+  unless ok && File.file?(out)
+    log_thumbnail_issue("Thumbnail PowerShell resize failed for #{File.basename(src)}")
+    return nil
+  end
+
+  bytes = File.binread(out)
+  bytes.empty? ? nil : bytes
+rescue => e
+  log_thumbnail_issue("Thumbnail resize failed #{File.basename(path.to_s)}: #{e.message}")
+  nil
+ensure
+  File.delete(out) if defined?(out) && out && File.exist?(out)
+end
+
+def raster_embed_path?(path)
+  IMAGE_FILE_EXTENSIONS.include?(File.extname(path.to_s).downcase)
+end
+
+def thumbnail_embed_active?(embed_ctx, field_name, path)
+  return false if embed_ctx.nil?
+  return false unless embed_ctx['thumbnail_resize'] == true
+  return false unless embed_ctx['thumbnail_max_edge'].to_i > 0
+  return false unless image_field_or_file?(field_name, path)
+  return false unless raster_embed_path?(path)
+  true
+end
+
+def embed_cache_key(path, embed_ctx, field_name)
+  p = path.to_s.strip
+  if thumbnail_embed_active?(embed_ctx, field_name, path)
+    edge = embed_ctx['thumbnail_max_edge'].to_i
+    qual = embed_ctx['thumbnail_jpeg_quality'].to_i
+    return "#{p}|thumb|#{edge}|#{qual}"
+  end
+  p
+end
+
+def embed_bytes_to_data_url(bytes, mime)
+  "data:#{mime};base64,#{Base64.strict_encode64(bytes)}"
+end
+
+def build_embed_data_url(path, embed_ctx, field_name)
   return '' unless File.file?(path.to_s)
   size = File.size(path)
+  max_bytes = embed_ctx['max_bytes']
   return '' if size > max_bytes
+
+  if thumbnail_embed_active?(embed_ctx, field_name, path)
+    if thumbnail_resize_supported?
+      thumb = thumbnail_jpeg_bytes(
+        path, embed_ctx['thumbnail_max_edge'], embed_ctx['thumbnail_jpeg_quality']
+      )
+      if thumb && !thumb.empty?
+        if thumb.bytesize <= max_bytes
+          embed_ctx['stats']['thumbnailed'] += 1 if embed_ctx['stats']
+          return embed_bytes_to_data_url(thumb, 'image/jpeg')
+        end
+        log_thumbnail_issue("Thumbnail still over max size for #{File.basename(path.to_s)} - using original file bytes")
+      else
+        log_thumbnail_issue("Thumbnail resize failed for #{File.basename(path.to_s)} - using original file bytes")
+      end
+    elsif !@thumbnail_resize_warned
+      log_thumbnail_issue('Thumbnail resize requires Windows and System.Drawing; embedding full-size images.')
+      @thumbnail_resize_warned = true
+    end
+  end
+
   bytes = File.binread(path)
   mime = mime_type_for_path(path)
-  "data:#{mime};base64,#{Base64.strict_encode64(bytes)}"
+  embed_bytes_to_data_url(bytes, mime)
 rescue => e
   puts "Embed read failed #{path}: #{e.message}"
   ''
@@ -574,14 +779,15 @@ def media_or_link(label, full_path, field_name, embed_ctx, meta_ctx = nil)
 
   if embed_allowed_for_path?(path, field_name, embed_ctx)
     cache = embed_ctx['cache']
-    data_url = cache[path]
+    cache_key = embed_cache_key(path, embed_ctx, field_name)
+    data_url = cache[cache_key]
     unless data_url
-      data_url = data_url_for_local_file(path, embed_ctx['max_bytes'])
+      data_url = build_embed_data_url(path, embed_ctx, field_name)
       if data_url.empty?
         embed_ctx['stats']['skipped'] += 1
         return link_anchor(label, path)
       end
-      cache[path] = data_url
+      cache[cache_key] = data_url
       embed_ctx['stats']['embedded'] += 1
     end
     markup = render_embedded_markup(data_url, path, field_name, label, embed_ctx)
@@ -1031,6 +1237,9 @@ prompt1 = WSApplication.prompt(
     ['Process SELECTION only?', 'Boolean', false],
     ['Embed local images in HTML?', 'Boolean', true],
     ['Embedded image display:', 'String', IMAGE_DISPLAY_CHOICES[0], nil, 'LIST', IMAGE_DISPLAY_CHOICES],
+    ['Resize embedded images to JPEG thumbnails?', 'Boolean', THUMBNAIL_RESIZE_DEFAULT],
+    ['Thumbnail max edge (pixels, 0 = full size):', 'String', THUMBNAIL_MAX_EDGE_DEFAULT.to_s],
+    ['Thumbnail JPEG quality (1-100):', 'String', THUMBNAIL_JPEG_QUALITY_DEFAULT.to_s],
     ['Embed other local files (e.g. PDF)?', 'Boolean', false],
     ['Embed local video files in HTML?', 'Boolean', false],
     ['Max embed size per file (MB, 0 = no limit):', 'String', '8'],
@@ -1050,15 +1259,24 @@ end
 selection_only = prompt_bool(prompt_val(prompt1, 0, false))
 embed_images   = prompt_bool(prompt_val(prompt1, 1, true))
 image_display  = image_display_mode_from_choice(prompt_val(prompt1, 2, IMAGE_DISPLAY_CHOICES[0]))
-embed_other    = prompt_bool(prompt_val(prompt1, 3, false))
-embed_videos   = prompt_bool(prompt_val(prompt1, 4, false))
-max_mb_text    = prompt_val(prompt1, 5, '8').to_s.strip
+thumb_resize   = prompt_bool(prompt_val(prompt1, 3, THUMBNAIL_RESIZE_DEFAULT))
+thumb_edge_txt = prompt_val(prompt1, 4, THUMBNAIL_MAX_EDGE_DEFAULT.to_s).to_s.strip
+thumb_edge     = thumb_edge_txt.empty? ? THUMBNAIL_MAX_EDGE_DEFAULT : thumb_edge_txt.to_i
+thumb_edge     = 0 if thumb_edge < 0
+thumb_qual_txt = prompt_val(prompt1, 5, THUMBNAIL_JPEG_QUALITY_DEFAULT.to_s).to_s.strip
+thumb_quality  = thumb_qual_txt.empty? ? THUMBNAIL_JPEG_QUALITY_DEFAULT : thumb_qual_txt.to_i
+thumb_quality  = [[thumb_quality, 1].max, 100].min
+thumb_resize   = false unless embed_images
+thumb_resize   = false if thumb_edge.zero?
+embed_other    = prompt_bool(prompt_val(prompt1, 6, false))
+embed_videos   = prompt_bool(prompt_val(prompt1, 7, false))
+max_mb_text    = prompt_val(prompt1, 8, '8').to_s.strip
 max_mb         = max_mb_text.empty? ? 8 : max_mb_text.to_i
 max_mb         = 8 if max_mb < 0
 max_bytes      = max_mb.zero? ? 2_147_483_647 : max_mb * 1024 * 1024
-file_root      = normalise_snumbatdata_root(prompt_val(prompt1, 6, file_root))
-output_folder  = prompt_val(prompt1, 7, default_output).to_s.strip
-output_name    = prompt_val(prompt1, 8, 'IAM_AttachmentLinks_ConfiguredTables_Embedded.html').to_s.strip
+file_root      = normalise_snumbatdata_root(prompt_val(prompt1, 9, file_root))
+output_folder  = prompt_val(prompt1, 10, default_output).to_s.strip
+output_name    = prompt_val(prompt1, 11, 'IAM_AttachmentLinks_ConfiguredTables_Embedded.html').to_s.strip
 output_name    = 'IAM_AttachmentLinks_ConfiguredTables_Embedded.html' if output_name.empty?
 output_name   += '.html' unless output_name.downcase.end_with?('.html')
 output_html    = win_join(output_folder, output_name)
@@ -1074,14 +1292,20 @@ att_uids = scan_uid_store(att_store)
 vid_uids = scan_uid_store(vid_store)
 all_uids = vid_uids.merge(att_uids)
 
+@thumbnail_resize_warned = false
+@thumbnail_script_unavailable = false
+@thumbnail_issue_logs = 0
 embed_ctx = {
   'embed_images' => embed_images,
   'image_display' => image_display,
+  'thumbnail_resize' => thumb_resize,
+  'thumbnail_max_edge' => thumb_edge,
+  'thumbnail_jpeg_quality' => thumb_quality,
   'embed_other' => embed_other,
   'embed_videos' => embed_videos,
   'max_bytes' => max_bytes,
   'cache' => {},
-  'stats' => { 'embedded' => 0, 'linked' => 0, 'skipped' => 0 }
+  'stats' => { 'embedded' => 0, 'thumbnailed' => 0, 'linked' => 0, 'skipped' => 0 }
 }
 
 known_tables = {}
@@ -1175,13 +1399,18 @@ scope_label  = selection_only ? 'Selection only' : 'All network objects'
 object_count = sections.inject(0) { |sum, s| sum + s['rows'].size }
 
 stats = embed_ctx['stats']
+thumb_note = ''
+if thumb_resize
+  thumb_note = " | Thumbnails: max edge #{thumb_edge}px JPEG quality #{thumb_quality}" \
+               " (#{stats['thumbnailed']} of #{stats['embedded']} embedded as JPEG thumbnails)"
+end
 meta_lines = [
   "Scope: #{html_escape(scope_label)}",
   "Database GUID: #{html_escape(db_guid.empty? ? 'Not detected' : db_guid)}",
   "File root: #{html_escape(file_root.empty? ? 'Not configured' : file_root)}",
   "Configured tables: #{sections.size}",
   "Object rows: #{object_count}",
-  "Embedded files: #{stats['embedded']} unique | Linked (not embedded): #{stats['linked']} | Skipped (missing/too large): #{stats['skipped']}"
+  "Embedded files: #{stats['embedded']} unique | Linked (not embedded): #{stats['linked']} | Skipped (missing/too large): #{stats['skipped']}#{thumb_note}"
 ]
 
 html = build_configured_export_html(network_name, meta_lines, sections)
