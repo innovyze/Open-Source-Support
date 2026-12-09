@@ -15,18 +15,6 @@ Compatible with InfoWorks ICM 2027 embedded Ruby.
 [![ICM](https://img.shields.io/badge/InfoWorks%20ICM-2027%20compatible-005F73?style=flat)](https://www.autodesk.com/products/infoworks-icm)
 [![EA API](https://img.shields.io/badge/EA%20Hydrology%20API-live-0076D6?style=flat)](https://environment.data.gov.uk/hydrology/doc/reference)
 
-<br>
-
-<div align="center">
-
-<a href="https://buymeacoffee.com/smadrid">
-<img src="https://raw.githubusercontent.com/Sebasmadridmx/SMO-WGS84-TO-BNG/main/temp_png/buymecoffeeqr.png" width="250" alt="QR code — buymeacoffee.com/smadrid"/>
-</a>
-
-[buymeacoffee.com/smadrid](https://buymeacoffee.com/smadrid)
-
-</div>
-
 ---
 
 ## Overview
@@ -197,21 +185,6 @@ MIT. See [LICENSE](LICENSE).
 ---
 
 <div align="center">
-
-### ☕ &nbsp;Support this project
-
-This gem is free and open source, built for the hydraulic modelling and flood risk community across the UK.<br/>
-If it saves you time on a project, a coffee goes a long way.
-
-<br/>
-
-<a href="https://buymeacoffee.com/smadrid">
-  <img src="https://raw.githubusercontent.com/Sebasmadridmx/SMO-WGS84-TO-BNG/main/temp_png/buymecoffeeqr.png" width="250" alt="Scan to buy Sebastian a coffee"/>
-</a>
-
-[buymeacoffee.com/smadrid](https://buymeacoffee.com/smadrid)
-
-<br/>
 
 *Built by **Sebastian Madrid Ontiveros** &nbsp;·&nbsp; Edinburgh &nbsp;·&nbsp; Hydraulic Modeller*
 
