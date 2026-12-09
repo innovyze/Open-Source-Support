@@ -24,9 +24,24 @@ The scripts match observation elements by suffix rather than by a hardcoded pref
 
 Imports `.KEK.Normschachtschaden` observation elements into the Manhole Survey (`cams_manhole_survey`) details table.
 
+**Prerequisite:** survey header records must already exist in IAM before running.
+
 ### [UI-ImportINTERLISCCTVSurveyDetails.rb](./UI-ImportINTERLISCCTVSurveyDetails.rb)
 
 Imports `.KEK.Kanalschaden` observation elements into the CCTV Survey (`cams_cctv_survey`) details table.
+
+**Prerequisite:** survey header records must already exist in IAM before running.
+
+### [UI-ImportINTERLISSurveyCCTVFull.rb](./UI-ImportINTERLISSurveyCCTVFull.rb)
+
+Full CCTV survey importer — creates survey header records **and** imports defect details in a single pass. No pre-existing survey records are required. Reads all three VSA-KEK classes in one file:
+
+| Class | Purpose |
+|---|---|
+| `.KEK.Datentraeger` | Data carrier info (carrier type and designation), with consistency check |
+| `.KEK.Untersuchung` | Survey header — creates one `cams_cctv_survey` record per element |
+| `.KEK.Kanalschaden` | Defect observations — appended as details to the matching survey |
+| `.KEK.Datei` | File attachments (photo and video references) |
 
 ## Usage
 
@@ -85,6 +100,40 @@ The `.KEK.Datei` section is read to resolve image and video filenames:
 | `Datei.Bezeichnung` (digitales_Video) | `video_file_in` (survey) | Written to parent survey record |
 
 > **Note:** The `Letzte_Aenderung` element is parsed from the XML but is not currently written to any field.
+
+### Full CCTV Import (`UI-ImportINTERLISSurveyCCTVFull.rb`)
+
+#### Survey Header (`Untersuchung` → `cams_cctv_survey`)
+
+| INTERLIS Field | IAM Field | Notes |
+|---|---|---|
+| `TID` (attribute) | `id` | Survey identifier |
+| `Bezeichnung` | `user_text_11` | Survey name / label |
+| `Zeitpunkt` | `when_surveyed` | Survey date — parsed from `YYYYMMDD` format |
+| `Art` | `method` | Inspection method type |
+| `Ausfuehrender` | `camera_operator` | Operator / surveying company |
+| `Bemerkung` | `notes` | General remarks |
+| `bisPunktBezeichnung` | `ds_node_id` | Downstream node ID |
+| `vonPunktBezeichnung` | `us_node_id` | Upstream node ID |
+| `Erfassungsart` | `user_text_10` | Method of data capture |
+| `Fahrzeug` | `user_text_12` | Inspection vehicle |
+| `Geraet` | `user_text_18` | Equipment / camera |
+| `Inspizierte_Laenge` | `surveyed_length` | Length surveyed (m) |
+| `Witterung` | `weather` | Weather conditions |
+| `Grund` | `purpose` | Reason for inspection |
+| `Status` | `user_text_15` | Survey status (provisional — shared IAM field) |
+| `Datentraeger.Art` | `user_text_16` | Data carrier type (from first `Datentraeger` record) |
+| `Datentraeger.Bezeichnung` | `special_instructions` | Data carrier designation (from first `Datentraeger` record) |
+
+> **Note:** `Letzte_Aenderung` is present in the XML but is not written to any IAM field.
+
+#### Defect Details (`Kanalschaden` → `cams_cctv_survey` details)
+
+Same mapping as the details-only script — see [CCTV Survey field mappings](#cctv-survey-kanalschaden--cams_cctv_survey-details) above.
+
+#### Datentraeger Consistency Check
+
+All `Datentraeger` records in the file are read. If any record has a different `Art` or `Bezeichnung` from the first, a `WARNING` is printed to the console. The values from the first record are always used.
 
 ---
 
