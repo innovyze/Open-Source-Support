@@ -23,5 +23,6 @@ Full details: [Export Node Connectivity CSV/Readme.md](./Export%20Node%20Connect
 | [UI-NodeTraceUpstream_FindNode_WriteToField.rb](./UI-NodeTraceUpstream_FindNode_WriteToField.rb) | Trace upstream, find a matching node, write its ID to a field |
 | [UI-PipesTraceUpstream_SumPipeLengths.rb](./UI-PipesTraceUpstream_SumPipeLengths.rb) | Sum upstream pipe lengths from selected pipe(s) |
 | [UI-PipesTraceUpstream_SumPipeLengths_WriteToField.rb](./UI-PipesTraceUpstream_SumPipeLengths_WriteToField.rb) | Same; writes total length to a field |
+| [UIIE-NodeTraceUpstream_CatchmentBelowDistance.rb](./UIIE-NodeTraceUpstream_CatchmentBelowDistance.rb) | Sum upstream catchment per seed node; GeoPlan selection for assets not within the prompted distance; optional CSV (Output folder) and/or new Selection List (Asset Group ID); appends to an existing CSV when headers match |
 | [UI-PipeTraceUpstream_SaveToSelectionList.rb](./UI-PipeTraceUpstream_SaveToSelectionList.rb) | Upstream trace from pipe(s) → Selection List |
 | [UI-IncidentTraceUpstream-Incident.rb](./UI-IncidentTraceUpstream-Incident.rb) | Upstream trace from incident selection |
