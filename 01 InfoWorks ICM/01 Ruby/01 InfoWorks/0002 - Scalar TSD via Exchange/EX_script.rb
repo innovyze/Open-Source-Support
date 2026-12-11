@@ -84,6 +84,8 @@ st_after = open_tsd.stream_by_name(STREAM_NAME)
 sample = open_tsd.time_series_data_get(stream_id, 'min', 'max', { 'limit' => 3 })
 
 puts 'TSD data_add script completed successfully.'
-puts "TSD=#{TSD_NAME}, stream=#{STREAM_NAME}: recordCount=#{st_after['recordCount']}, latestData=#{st_after['latestData']}"
+latest_data = st_after['latestData']
+latest_data = latest_data.getutc if latest_data.respond_to?(:getutc) # Time otherwise prints in local time
+puts "TSD=#{TSD_NAME}, stream=#{STREAM_NAME}: recordCount=#{st_after['recordCount']}, latestData=#{latest_data}"
 puts "Parsed #{points.length} points from #{CSV_FILE}"
 puts "Sample from time_series_data_get (limit 3): #{sample.inspect}"
