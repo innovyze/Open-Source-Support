@@ -5,7 +5,7 @@
 | ID     | Type       | Name                                                                  | Category                    |
 | ------ | ---------- | --------------------------------------------------------------------- | --------------------------- |
 | 0001   | UI & EX    | Decrease Manning's n roughness in all the river reaches               | Network Data Get            |
-| 0002   | —          | *(placeholder - unused)*                                              | —                           |
+| 0002   | EX         | Scalar TSD via Exchange                                               | Database Data Set           |
 | 0003   | UI & EX    | Find parent model group ID                                            | Database Data Get           |
 | 0004   | UI & EX    | Connect subcatchment to nearest node                                  | Network Data Set            |
 | 0005   | UI & EX    | Network Tracing                                                       | Network Data Analysis       |
