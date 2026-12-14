@@ -222,7 +222,7 @@ puts "Property notes: #{append_notes ? 'append to existing' : 'overwrite with su
 assets = use_selection ? net.row_objects_selection(ASSET_TABLE) : net.row_objects(ASSET_TABLE)
 updated = 0
 skipped_no_survey_ids = []
-skipped_no_completed_ids = []
+skipped_no_completed = {}
 
 net.transaction_begin
 
@@ -237,7 +237,8 @@ assets.each do |asset|
   completed = related.select { |s| survey_is_completed?(s) }
 
   if completed.empty?
-    skipped_no_completed_ids << asset.id.to_s
+    asset_id = asset.id.to_s
+    skipped_no_completed[asset_id] = related.sort_by { |s| s.id.to_s }.map { |s| s.id.to_s }
     next
   end
 
@@ -282,8 +283,13 @@ elapsed    = endingTime - startingTime
 
 puts "\nDone. #{updated} asset(s) updated."
 
-puts "\n#{skipped_no_completed_ids.size} asset(s) had related survey(s) but none with #{COMPLETED_FIELD} set:"
-skipped_no_completed_ids.sort.each { |id| puts "  #{id}" }
+puts "\n#{skipped_no_completed.size} asset(s) had related survey(s) but none with #{COMPLETED_FIELD} set:"
+skipped_no_completed.keys.sort.each do |asset_id|
+  survey_ids = skipped_no_completed[asset_id]
+  survey_ids.each do |survey_id|
+    puts "  #{asset_id}: Related survey not completed: #{survey_id} (#{COMPLETED_FIELD} not set)"
+  end
+end
 
 puts "\n#{skipped_no_survey_ids.size} asset(s) had no related general survey(s):"
 skipped_no_survey_ids.sort.each { |id| puts "  #{id}" }
