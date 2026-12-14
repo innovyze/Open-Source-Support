@@ -1,0 +1,233 @@
+# Daily traffic collection and the public statistics page.
+#
+# GitHub keeps traffic for 14 days, so this runs daily: one success in any
+# 14-day window keeps the history complete. The daily history is private;
+# the public page (GitHub Pages) gets complete weeks only.
+#
+# Settings (repo Settings > Secrets and variables > Actions):
+#   vars.TRAFFIC_APP_CLIENT_ID      GitHub App client ID. When set, the App token is used
+#                                   and the personal token is not.
+#   secrets.TRAFFIC_APP_PRIVATE_KEY App private key, stored in the `traffic-data`
+#                                   environment (deployable from main only).
+#   vars.TRAFFIC_DATA_REPO          Name of the private repo in this org that holds the
+#                                   daily CSVs. Unset: the old `traffic-analysis` branch.
+#   vars.TRAFFIC_ALERT_ASSIGNEE     GitHub login assigned to failure issues.
+#   secrets.TRAFFIC_ACTION_TOKEN    Legacy personal token; used only while the App is not set.
+#
+# Run logs and artifacts of a public repo are readable by any signed-in user:
+# never print daily values, and upload only the built site.
+
+name: Traffic statistics
+
+on:
+  schedule:
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Fail on purpose after saving data, to test the alert issue
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/traffic.yml
+      - .github/scripts/**
+      - .github/traffic-dashboard/**
+
+permissions: {}
+
+concurrency:
+  group: traffic-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  # Pull requests from this repo: fetch, merge into a scratch copy, build the
+  # site, check it. Nothing is saved or deployed.
+  dry-run:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Check out current store (old branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: traffic-analysis
+          path: store
+          sparse-checkout: data
+          persist-credentials: false
+
+      - name: Fetch traffic
+        env:
+          TRAFFIC_ACTION_TOKEN: ${{ secrets.TRAFFIC_ACTION_TOKEN }}
+          REPOSITORY_NAME: ${{ github.repository }}
+          TRAFFIC_OUT_DIR: fetched
+        run: python3 .github/scripts/collect_traffic.py
+
+      - name: Merge into scratch copy
+        run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 3
+
+      - name: Build site
+        run: python3 .github/scripts/build_traffic_site.py store/data _site
+
+  collect:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: traffic-data
+    permissions:
+      contents: write # old-branch store only; the App token writes the private repo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Check settings
+        env:
+          APP: ${{ vars.TRAFFIC_APP_CLIENT_ID }}
+          DATA_REPO: ${{ vars.TRAFFIC_DATA_REPO }}
+        run: |
+          if [ -n "$DATA_REPO" ] && [ -z "$APP" ]; then
+            echo "::error::TRAFFIC_DATA_REPO is set but TRAFFIC_APP_CLIENT_ID is not; the private store needs the App token"
+            exit 1
+          fi
+          echo "Token: ${APP:+GitHub App}${APP:-personal token (legacy)}"
+          echo "Store: ${DATA_REPO:-traffic-analysis branch (legacy)}"
+
+      - name: Get GitHub App token
+        id: app
+        if: vars.TRAFFIC_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TRAFFIC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRAFFIC_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            ${{ github.event.repository.name }}
+            ${{ vars.TRAFFIC_DATA_REPO }}
+
+      - name: Log personal token expiry (date only)
+        if: steps.app.outcome != 'success'
+        env:
+          TOKEN: ${{ secrets.TRAFFIC_ACTION_TOKEN }}
+        run: |
+          exp=$(curl -sS -o /dev/null -D - -H "Authorization: Bearer $TOKEN" https://api.github.com/rate_limit \
+            | tr -d '\r' | awk -F': ' 'tolower($1)=="github-authentication-token-expiration"{print $2}')
+          if [ -z "$exp" ]; then
+            echo "No expiry header: the token has no expiry date, or is not a personal token."
+            exit 0
+          fi
+          days=$(( ( $(date -d "$exp" +%s) - $(date +%s) ) / 86400 ))
+          echo "Personal token expires $exp ($days days)."
+          if [ "$days" -lt 30 ]; then
+            echo "::warning::The personal token expires in $days days ($exp). Set up the GitHub App before then."
+          fi
+
+      - name: Check out store
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.TRAFFIC_DATA_REPO != '' && format('{0}/{1}', github.repository_owner, vars.TRAFFIC_DATA_REPO) || github.repository }}
+          ref: ${{ vars.TRAFFIC_DATA_REPO == '' && 'traffic-analysis' || '' }}
+          token: ${{ steps.app.outputs.token || github.token }}
+          path: store
+
+      # First run against the private repo: copy every row from the old branch.
+      - name: Check out old branch for seeding
+        if: vars.TRAFFIC_DATA_REPO != '' && hashFiles('store/data/views.csv') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: traffic-analysis
+          path: seed
+          sparse-checkout: data
+          persist-credentials: false
+
+      - name: Seed private store
+        if: vars.TRAFFIC_DATA_REPO != '' && hashFiles('store/data/views.csv') == ''
+        run: |
+          mkdir -p store/data
+          for m in views clones; do
+            cp "seed/data/$m.csv" "store/data/$m.csv"
+            a=$(wc -l < "seed/data/$m.csv"); b=$(wc -l < "store/data/$m.csv")
+            [ "$a" = "$b" ] || { echo "::error::$m: seeded $b lines, branch has $a"; exit 1; }
+            echo "Seeded $m: $((a - 1)) rows"
+          done
+          rm -rf seed
+
+      - name: Fetch traffic
+        env:
+          TRAFFIC_ACTION_TOKEN: ${{ steps.app.outputs.token || secrets.TRAFFIC_ACTION_TOKEN }}
+          REPOSITORY_NAME: ${{ github.repository }}
+          TRAFFIC_OUT_DIR: fetched
+        run: python3 .github/scripts/collect_traffic.py
+
+      - name: Merge
+        run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 3
+
+      - name: Save data
+        working-directory: store
+        run: |
+          git add data/views.csv data/clones.csv
+          if git diff --cached --quiet; then
+            echo "No change to save."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m 'Update traffic data [automated]'
+          git push -q
+          echo "Saved."
+
+      - name: Test alert (fails on purpose)
+        if: inputs.test_alert
+        run: |
+          echo "::error::Test failure requested; data was saved, the page is not redeployed."
+          exit 1
+
+      - name: Build site
+        run: python3 .github/scripts/build_traffic_site.py store/data _site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  alert:
+    needs: [collect, deploy]
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSIGNEE: ${{ vars.TRAFFIC_ALERT_ASSIGNEE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --label traffic-alert --state open --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --label traffic-alert ${ASSIGNEE:+--assignee "$ASSIGNEE"} \
+              --title "Traffic statistics run failed" \
+              --body "The daily traffic run failed: $RUN_URL
+
+          GitHub keeps traffic for 14 days. One successful run inside that window keeps the history complete. Close this issue once a run succeeds."
+          fi

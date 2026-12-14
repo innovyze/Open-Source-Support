@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate Preview Image</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <style>
+        body {
+            height: auto;
+            min-height: 100vh;
+            padding: var(--adsk-space-8);
+        }
+
+        .preview-shell {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .preview-header {
+            text-align: center;
+            padding: var(--adsk-space-6);
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--adsk-space-4);
+            margin-bottom: var(--adsk-space-4);
+        }
+
+        .preview-header h1 {
+            font-size: 2em;
+            margin-bottom: var(--adsk-space-2);
+        }
+
+        .preview-header .subtitle {
+            font-size: 1em;
+        }
+
+        #previewChart {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--adsk-space-4);
+            padding: var(--adsk-space-6);
+        }
+
+        .preview-legend {
+            margin-top: var(--adsk-space-4);
+        }
+
+        .preview-instructions {
+            margin-top: var(--adsk-space-6);
+            padding: var(--adsk-space-4);
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--adsk-space-2);
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+
+        .preview-instructions code {
+            color: var(--chart-blue);
+        }
+    </style>
+</head>
+<body>
+    <div class="preview-shell" id="preview">
+        <header class="preview-header">
+            <h1>Repository Traffic Analytics</h1>
+            <p class="subtitle">Last 3 Months - Views Trend</p>
+        </header>
+
+        <div id="previewChart"></div>
+
+        <div class="legend preview-legend">
+            <div class="legend-item legend-item-static">
+                <div class="legend-color" style="background: var(--chart-blue);"></div>
+                <span>Total Views</span>
+            </div>
+            <div class="legend-item legend-item-static">
+                <div class="legend-color" style="background: var(--chart-green);"></div>
+                <span>Unique Views</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="preview-instructions">
+        <p>Screenshot the preview area above and save as <code>assets/images/preview.png</code>.</p>
+        <p>Serve this folder from the repo root, e.g. <code>python -m http.server 8765 --bind 127.0.0.1</code>, then open <code>http://127.0.0.1:8765/docs/generate-preview.html</code>.</p>
+    </div>
+
+    <script>
+        async function generatePreview() {
+            try {
+                const views = await d3.csv('../data/views.csv');
+
+                let data = views.map(d => ({
+                    date: new Date(d._date),
+                    total: +d.total_views,
+                    unique: +d.unique_views
+                })).sort((a, b) => a.date - b.date);
+
+                const threeMonthsAgo = new Date();
+                threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+                data = data.filter(d => d.date >= threeMonthsAgo);
+
+                const margin = { top: 20, right: 30, bottom: 50, left: 60 };
+                const width = 1100 - margin.left - margin.right;
+                const height = 400 - margin.top - margin.bottom;
+
+                const svg = d3.select('#previewChart')
+                    .append('svg')
+                    .attr('width', width + margin.left + margin.right)
+                    .attr('height', height + margin.top + margin.bottom)
+                    .append('g')
+                    .attr('transform', `translate(${margin.left},${margin.top})`);
+
+                const x = d3.scaleTime()
+                    .domain(d3.extent(data, d => d.date))
+                    .range([0, width]);
+
+                const maxY = d3.max(data, d => Math.max(d.total, d.unique));
+                const y = d3.scaleLinear()
+                    .domain([0, maxY * 1.1])
+                    .range([height, 0]);
+
+                svg.append('g')
+                    .attr('class', 'grid')
+                    .call(d3.axisLeft(y).tickSize(-width).tickFormat(''));
+
+                const xAxis = svg.append('g')
+                    .attr('class', 'axis')
+                    .attr('transform', `translate(0,${height})`)
+                    .call(d3.axisBottom(x).ticks(8).tickFormat(d3.timeFormat('%b %d')));
+
+                xAxis.selectAll('text')
+                    .attr('transform', 'rotate(-45)')
+                    .style('text-anchor', 'end')
+                    .attr('dx', '-.8em')
+                    .attr('dy', '.15em');
+
+                svg.append('g')
+                    .attr('class', 'axis')
+                    .call(d3.axisLeft(y).ticks(6));
+
+                const lineTotal = d3.line()
+                    .x(d => x(d.date))
+                    .y(d => y(d.total))
+                    .curve(d3.curveMonotoneX);
+
+                const lineUnique = d3.line()
+                    .x(d => x(d.date))
+                    .y(d => y(d.unique))
+                    .curve(d3.curveMonotoneX);
+
+                svg.append('path')
+                    .datum(data)
+                    .attr('class', 'line line-total')
+                    .attr('d', lineTotal);
+
+                svg.append('path')
+                    .datum(data)
+                    .attr('class', 'line line-unique')
+                    .attr('d', lineUnique);
+
+            } catch (error) {
+                console.error('Error generating preview:', error);
+                document.getElementById('previewChart').innerHTML =
+                    '<p class="error">Error loading data. Serve the repo from a local web server.</p>';
+            }
+        }
+
+        generatePreview();
+    </script>
+</body>
+</html>

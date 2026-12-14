@@ -1,0 +1,100 @@
+[
+  {
+    "date": "2021-03-31",
+    "name": "Autodesk Acquires Innovyze",
+    "category": "product",
+    "teaser": "$1B acquisition completed",
+    "description": "Autodesk <a href='https://adsknews.autodesk.com/en/pressrelease/complete-acquisition-innovyze/' target='_blank' rel='noopener'>completed its $1 billion acquisition of Innovyze</a>, positioning itself as a leading provider of end-to-end digital solutions for water infrastructure. The deal was first <a href='https://investors.autodesk.com/news-releases/news-release-details/autodesk-acquire-innovyze-inc-1-billion-provider-smart-water' target='_blank' rel='noopener'>announced February 24, 2021</a>, bringing ~3,000 utility customers and 35 years of water modeling expertise into the Autodesk portfolio."
+  },
+  {
+    "date": "2021-06-29",
+    "name": "GitHub Copilot Preview",
+    "category": "ai",
+    "teaser": "AI pair programming arrives",
+    "description": "GitHub <a href='https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/' target='_blank' rel='noopener'>announced Copilot technical preview</a> powered by OpenAI Codex — the first mainstream AI coding assistant, working especially well for Python, JavaScript, Ruby, and Go."
+  },
+  {
+    "date": "2022-11-30",
+    "name": "ChatGPT Launches",
+    "category": "ai",
+    "teaser": "GPT-3.5 changes everything",
+    "description": "OpenAI <a href='https://openai.com/blog/chatgpt' target='_blank' rel='noopener'>released ChatGPT publicly</a>. Fastest-growing consumer app in history \u2014 100M users in two months. Repo traffic rose ~60% within 2 months."
+  },
+  {
+    "date": "2023-03-14",
+    "name": "GPT-4 Released",
+    "category": "ai",
+    "teaser": "Dramatically improved reasoning",
+    "description": "OpenAI <a href='https://openai.com/research/gpt-4' target='_blank' rel='noopener'>launched GPT-4</a> with significantly improved reasoning and coding. The ChatGPT API also opened for developers, enabling programmatic integration."
+  },
+  {
+    "date": "2023-07-06",
+    "name": "Code Interpreter + Claude 2",
+    "category": "ai",
+    "teaser": "Upload data, run Python in chat",
+    "description": "OpenAI launched <a href='https://platform.openai.com/docs/guides/tools-code-interpreter' target='_blank' rel='noopener'>Code Interpreter</a> for ChatGPT Plus \u2014 upload files and run Python analysis in a sandboxed environment. Anthropic <a href='https://www.anthropic.com/news/claude-2' target='_blank' rel='noopener'>released Claude 2</a> five days later. Views jumped from 1,773 to 3,657 in one month."
+  },
+  {
+    "date": "2024-01-09",
+    "name": "ICM 2024.4 + 2024.5",
+    "category": "product",
+    "teaser": "Shortcut keys, speedier results",
+    "description": "Autodesk released <a href='https://www.autodesk.com/blogs/water/2024/01/09/infoworks-icm-2024-4-and-2024-5-new-shortcut-keys-speedier-results-improved-swmm-model-results/' target='_blank' rel='noopener'>InfoWorks ICM 2024.4 and 2024.5</a> with new shortcut keys, significantly faster result retrieval from remote servers, improved SWMM model compatibility, and a new cloud results download dialog."
+  },
+  {
+    "date": "2024-05-06",
+    "name": "ICM 2025 Releases",
+    "category": "product",
+    "teaser": "Cloud simulation + Civil 3D link",
+    "description": "Autodesk announced <a href='https://www.autodesk.com/blogs/water/2024/05/06/everything-new-in-autodesks-desktop-hydraulic-modeling-software-2025-releases/' target='_blank' rel='noopener'>2025 releases for hydraulic modeling</a> with FEH22 rainfall support, Civil 3D integration for sewer networks, and cloud simulation."
+  },
+  {
+    "date": "2024-06-21",
+    "name": "Claude 3.5 Sonnet",
+    "category": "ai",
+    "teaser": "Speed meets intelligence",
+    "description": "Anthropic released <a href='https://www.anthropic.com/news/claude-3-5-sonnet' target='_blank' rel='noopener'>Claude 3.5 Sonnet</a> with enhanced speed and accuracy, quickly becoming the preferred model for many AI coding workflows."
+  },
+  {
+    "date": "2025-02-24",
+    "name": "Claude Code + 3.7 Sonnet",
+    "category": "ai",
+    "teaser": "Agentic coding arrives",
+    "description": "Anthropic launched <a href='https://www.anthropic.com/news/claude-3-7-sonnet' target='_blank' rel='noopener'>Claude 3.7 Sonnet</a> with hybrid reasoning and <a href='https://www.anthropic.com/news/claude-3-7-sonnet' target='_blank' rel='noopener'>Claude Code</a> \u2014 the first agentic coding CLI tool for delegating engineering tasks directly from the terminal."
+  },
+  {
+    "date": "2025-05-19",
+    "name": "Copilot Coding Agent",
+    "category": "ai",
+    "teaser": "GitHub ships autonomous coding",
+    "description": "GitHub launched the <a href='https://github.blog/news-insights/product-news/github-copilot-meet-the-new-coding-agent/' target='_blank' rel='noopener'>Copilot coding agent</a> in public preview \u2014 an autonomous agent that can be <a href='https://github.blog/changelog/2025-05-19-github-copilot-coding-agent-in-public-preview/' target='_blank' rel='noopener'>assigned issues, implement changes, run tests, and open pull requests</a>, all in a secure cloud environment."
+  },
+  {
+    "date": "2025-11-27",
+    "name": "Autodesk: Ruby + AI Agents",
+    "category": "product",
+    "teaser": "AI makes scripting accessible to all",
+    "description": "Autodesk published a <a href='https://www.autodesk.com/blogs/water/2025/11/27/using-ruby-scripting-with-ai-agents-to-extend-and-improve-your-hydraulic-models/' target='_blank' rel='noopener'>blog post</a> encouraging hydraulic modelers to use Claude and Cursor to generate Ruby scripts for InfoWorks ICM \u2014 democratizing automation for engineers without programming backgrounds."
+  },
+  {
+    "date": "2026-03-28",
+    "name": "Autodesk Spotlights Repository Growth",
+    "category": "product",
+    "teaser": "220k+ views and 4k+ clones",
+    "description": "Autodesk published a <a href='https://autodeskblog.wpengine.com/water/2026/03/28/how-our-open-source-github-repository-grew-from-a-simple-idea-into-a-global-engineering-community/' target='_blank' rel='noopener'>One Water Blog post</a> documenting how this repository grew from an internal script-sharing shortcut into a global engineering resource spanning six products, 220,000+ total views, 19,000+ unique visitors, and 4,000+ full repository clones. The article also highlights how major AI tooling releases tracked clear jumps in repository traffic."
+  },
+  {
+    "date": "2026-05-12",
+    "category": "product",
+    "name": "InfoWater Pro adds Autodesk Assistant",
+    "teaser": "InfoWater Pro 2027.1 assistant preview",
+    "description": "Autodesk <a href='https://www.autodesk.com/blogs/water/2026/05/12/autodesk-assistant-hydraulic-modeling/' target='_blank' rel='noopener'>announced an InfoWater Pro 2027.1 technical preview of Autodesk Assistant</a> for conversational guidance inside the product, model actions through MCP (Model Context Protocol), and Python scripting support. The article directs readers to the Autodesk Water Infrastructure GitHub repository for community scripts, automation tools, and workflow examples."
+  },
+  {
+    "date": "2026-07-16",
+    "category": "product",
+    "name": "InfoWorks ICM adds Autodesk Assistant",
+    "teaser": "Contextual guidance in InfoWorks ICM 2027.1",
+    "description": "Autodesk <a href='https://www.autodesk.com/blogs/water/2026/07/16/infoworks-icm-2027-1-ai-powered-assistance-richer-esri-mapping-and-smarter-network-design/' target='_blank' rel='noopener'>released InfoWorks ICM 2027.1 with Autodesk Assistant</a> directly within the modelling workspace, letting users ask questions in natural language and receive contextual guidance from InfoWorks ICM Help and Autodesk knowledge resources without leaving the modelling environment."
+  }
+]

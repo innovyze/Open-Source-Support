@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Interactive traffic analytics dashboard for GitHub repository - Open Source Support">
+    <meta name="author" content="Traffic Data Analytics">
+    <title>Open Source Support – Traffic Analytics</title>
+
+    <!-- Favicon -->
+    <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="https://innovyze.github.io/Open-Source-Support/assets/brand/og-card.png">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Open Graph / Social preview -->
+    <meta property="og:type"        content="website">
+    <meta property="og:url"         content="https://innovyze.github.io/Open-Source-Support/">
+    <meta property="og:title"       content="Open Source Support – Traffic Analytics">
+    <meta property="og:description" content="Interactive traffic analytics dashboard for the Autodesk Water open-source support repository.">
+    <meta property="og:image"       content="https://innovyze.github.io/Open-Source-Support/assets/brand/og-card.png">
+    <meta property="og:image:width"  content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card"        content="summary_large_image">
+    <meta name="twitter:title"       content="Open Source Support – Traffic Analytics">
+    <meta name="twitter:description" content="Interactive traffic analytics dashboard for the Autodesk Water open-source support repository.">
+    <meta name="twitter:image"       content="https://innovyze.github.io/Open-Source-Support/assets/brand/og-card.png">
+
+    <!-- D3.js Library -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="page-toggle">
+                <a href="index.html" class="page-toggle-btn active">Weekly traffic</a>
+                <a href="insights.html" class="page-toggle-btn">Insights</a>
+                <a href="milestones.html" class="page-toggle-btn">Milestones</a>
+            </div>
+            <h1>Open Source Support</h1>
+            <p class="subtitle">Traffic Analytics Dashboard</p>
+            <p class="last-updated" id="lastUpdated">Loading data...</p>
+        </header>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <div class="stat-label">Total Views</div>
+                <div class="stat-value" id="totalViews">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Unique Views</div>
+                <div class="stat-value" id="uniqueViews">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg weekly views</div>
+                <div class="stat-value" id="avgViews">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Peak week views</div>
+                <div class="stat-value" id="peakViews">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Clones</div>
+                <div class="stat-value" id="totalClones">-</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <div class="chart-title-section">
+                    <h2 class="chart-title">Repository <span id="chartTypeLabel">Views</span> Over Time</h2>
+                    <div class="chart-toggle">
+                        <button class="toggle-btn active" data-type="views">Views</button>
+                        <button class="toggle-btn" data-type="clones">Clones</button>
+                    </div>
+                </div>
+                <div class="time-selector">
+                    <button class="time-btn" data-days="90">90 Days</button>
+                    <button class="time-btn" data-days="365">1 Year</button>
+                    <button class="time-btn active" data-days="all">All Time</button>
+                </div>
+            </div>
+            <div id="mainChart"></div>
+            <div class="legend">
+                <button type="button" class="legend-item" data-series="total">
+                    <div class="legend-color" style="background: var(--chart-blue);"></div>
+                    <span>Total <span id="legendTypeLabel">Views</span></span>
+                </button>
+                <button type="button" class="legend-item" data-series="unique">
+                    <div class="legend-color" style="background: var(--chart-green);"></div>
+                    <span>Unique <span id="legendTypeLabel2">Views</span></span>
+                </button>
+                <div class="legend-item legend-item-static">
+                    <div class="legend-color-band missing"></div>
+                    <span>Missing data</span>
+                </div>
+                <div class="legend-item legend-item-static">
+                    <div class="legend-color-band reconstructed"></div>
+                    <span>Reconstructed totals</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip">
+        <div class="tooltip-date"></div>
+        <div class="tooltip-content"></div>
+    </div>
+
+    <!-- Application Scripts -->
+    <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
