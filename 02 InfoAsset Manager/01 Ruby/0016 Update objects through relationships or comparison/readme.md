@@ -70,6 +70,27 @@ Surveys with a blank `user_text_39` or `user_text_40`, or an unrecognised asset 
 ## [UI-CopyGeneralSurveyAttachmentsToProperty.rb](./UI-CopyGeneralSurveyAttachmentsToProperty.rb)
 Copies attachments from General Surveys (where `asset_type = cams_property`) to their linked Property objects, matching on `asset_id`. Skips attachments already present on the Property (matched by `db_ref`). Can be run on the whole network or on a selection of surveys. Renames copied attachments for Property display (`Location view` purpose and a postcode/name-based filename).
 
+## [UI-UpdatePropertyFromRecentGeneralSurveys.rb](./UI-UpdatePropertyFromRecentGeneralSurveys.rb)
+Copies completed General Survey details onto each linked **Property** (`cams_property` by default — change `ASSET_TABLE` at the top of the script for another asset type). Related surveys are resolved via the default relationship (`general_surveys` / `navigate`) and the standard `asset_id` + `asset_type` link on the survey.
+
+For each property, up to the **three most recent** surveys with a populated `date_completed` are used:
+
+| Property field | Source |
+|---|---|
+| `user_date_1` | `date_completed` of the oldest of those surveys |
+| `user_date_2` | `date_completed` of the middle survey (cleared if fewer than two) |
+| `user_date_3` | `date_completed` of the newest survey (cleared if fewer than three) |
+| `notes` | For each included survey (oldest first), a header line `General Survey {id} (Date Completed: yyyy-mm-dd):` followed by that survey’s `notes`; blank survey notes are skipped. The notes field is unchanged if none of the included surveys have notes. Use the prompt to append (default) or overwrite existing property notes. |
+
+Assets with no related surveys, or only surveys without `date_completed`, are left unchanged.
+
+**Prompt options:**
+
+| Option | Default | Notes |
+|---|---|---|
+| Run on | Selected Properties | Whole network or selected properties only |
+| Property notes | Append | **Append** adds survey text after existing notes (blank line separator). **Overwrite** replaces the property notes with the survey blocks only. |
+
 ## [UI-UpdateCCTVSurveyContractNoFromProjectWorkPackage.rb](./UI-UpdateCCTVSurveyContractNoFromProjectWorkPackage.rb)
 Sets `contract_no` on `cams_cctv_survey` objects by matching `project` and `work_package` against a comma-separated mapping list defined at the top of the script.
 
