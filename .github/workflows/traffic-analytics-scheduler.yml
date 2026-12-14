@@ -19,9 +19,17 @@ jobs:
       with:
         ref: traffic-analysis
 
-    # Calculates traffic and clones (outputs to traffic/ directory)
+    # Collection script lives on the default branch; fetch just that folder
+    - name: Get collection script
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: .traffic-src
+        sparse-checkout: .github/scripts
+
+    # Fetches views and clones (outputs to traffic/ directory)
     - name: GitHub traffic
-      uses: innovyze/repository-traffic-action@v0.1.8
+      run: python3 .traffic-src/.github/scripts/collect_traffic.py
       env:
         REPOSITORY_NAME: innovyze/Open-Source-Support
         TRAFFIC_ACTION_TOKEN: ${{ secrets.TRAFFIC_ACTION_TOKEN }}
