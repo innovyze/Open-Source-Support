@@ -30,7 +30,10 @@ def read(path):
         header = next(reader)
         for rec in reader:
             if rec:
-                rows[rec[0]] = (int(rec[1]), int(rec[2]))
+                count, uniques = int(rec[1]), int(rec[2])
+                old = rows.get(rec[0])
+                # a date listed twice keeps the larger numbers, as in merge()
+                rows[rec[0]] = (max(count, old[0]), max(uniques, old[1])) if old else (count, uniques)
     return header, rows
 
 
