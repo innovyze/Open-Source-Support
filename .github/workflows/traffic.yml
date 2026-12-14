@@ -1,21 +1,17 @@
 # Daily traffic collection and the public statistics page.
 #
 # GitHub keeps traffic for 14 days, so this runs daily: one success in any
-# 14-day window keeps the history complete. The daily history is private;
-# the public page (GitHub Pages) gets complete weeks only.
+# 14-day window keeps the history complete. Daily counts (dates and numbers,
+# no personal data) are stored on the `traffic-analysis` branch and published
+# with the dashboard on GitHub Pages.
 #
-# Settings (repo Settings > Secrets and variables > Actions):
-#   vars.TRAFFIC_APP_CLIENT_ID      GitHub App client ID. When set, the App token is used
-#                                   and the personal token is not.
-#   secrets.TRAFFIC_APP_PRIVATE_KEY App private key, stored in the `traffic-data`
-#                                   environment (deployable from main only).
-#   vars.TRAFFIC_DATA_REPO          Name of the private repo in this org that holds the
-#                                   daily CSVs. Unset: the old `traffic-analysis` branch.
-#   vars.TRAFFIC_ALERT_ASSIGNEE     GitHub login assigned to failure issues.
-#   secrets.TRAFFIC_ACTION_TOKEN    Legacy personal token; used only while the App is not set.
-#
-# Run logs and artifacts of a public repo are readable by any signed-in user:
-# never print daily values, and upload only the built site.
+# Settings:
+#   vars.TRAFFIC_APP_CLIENT_ID       GitHub App client ID (Settings > Secrets and variables >
+#                                    Actions > Variables). When set, the App token is used.
+#   secrets.TRAFFIC_APP_PRIVATE_KEY  App private key, a secret of the `traffic-data`
+#                                    environment, which only main can use.
+#   vars.TRAFFIC_ALERT_ASSIGNEE      GitHub login assigned to failure issues.
+#   secrets.TRAFFIC_ACTION_TOKEN     Legacy personal token, used only while the App is not set.
 
 name: Traffic statistics
 
@@ -42,7 +38,7 @@ concurrency:
 
 jobs:
   # Pull requests from this repo: fetch, merge into a scratch copy, build the
-  # site, check it. Nothing is saved or deployed.
+  # site. Nothing is saved or deployed.
   dry-run:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -54,7 +50,7 @@ jobs:
           sparse-checkout: .github
           persist-credentials: false
 
-      - name: Check out current store (old branch)
+      - name: Check out store
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: traffic-analysis
@@ -80,24 +76,12 @@ jobs:
     runs-on: ubuntu-latest
     environment: traffic-data
     permissions:
-      contents: write # old-branch store only; the App token writes the private repo
+      contents: write # push to the traffic-analysis branch
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github
           persist-credentials: false
-
-      - name: Check settings
-        env:
-          APP: ${{ vars.TRAFFIC_APP_CLIENT_ID }}
-          DATA_REPO: ${{ vars.TRAFFIC_DATA_REPO }}
-        run: |
-          if [ -n "$DATA_REPO" ] && [ -z "$APP" ]; then
-            echo "::error::TRAFFIC_DATA_REPO is set but TRAFFIC_APP_CLIENT_ID is not; the private store needs the App token"
-            exit 1
-          fi
-          echo "Token: ${APP:+GitHub App}${APP:-personal token (legacy)}"
-          echo "Store: ${DATA_REPO:-traffic-analysis branch (legacy)}"
 
       - name: Get GitHub App token
         id: app
@@ -106,16 +90,14 @@ jobs:
         with:
           client-id: ${{ vars.TRAFFIC_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRAFFIC_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: |
-            ${{ github.event.repository.name }}
-            ${{ vars.TRAFFIC_DATA_REPO }}
+          repositories: ${{ github.event.repository.name }}
 
       - name: Log personal token expiry (date only)
         if: steps.app.outcome != 'success'
         env:
           TOKEN: ${{ secrets.TRAFFIC_ACTION_TOKEN }}
         run: |
+          echo "Token: personal token (legacy). Set up the GitHub App to replace it."
           exp=$(curl -sS -o /dev/null -D - -H "Authorization: Bearer $TOKEN" https://api.github.com/rate_limit \
             | tr -d '\r' | awk -F': ' 'tolower($1)=="github-authentication-token-expiration"{print $2}')
           if [ -z "$exp" ]; then
@@ -131,32 +113,8 @@ jobs:
       - name: Check out store
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ vars.TRAFFIC_DATA_REPO != '' && format('{0}/{1}', github.repository_owner, vars.TRAFFIC_DATA_REPO) || github.repository }}
-          ref: ${{ vars.TRAFFIC_DATA_REPO == '' && 'traffic-analysis' || '' }}
-          token: ${{ steps.app.outputs.token || github.token }}
-          path: store
-
-      # First run against the private repo: copy every row from the old branch.
-      - name: Check out old branch for seeding
-        if: vars.TRAFFIC_DATA_REPO != '' && hashFiles('store/data/views.csv') == ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
           ref: traffic-analysis
-          path: seed
-          sparse-checkout: data
-          persist-credentials: false
-
-      - name: Seed private store
-        if: vars.TRAFFIC_DATA_REPO != '' && hashFiles('store/data/views.csv') == ''
-        run: |
-          mkdir -p store/data
-          for m in views clones; do
-            cp "seed/data/$m.csv" "store/data/$m.csv"
-            a=$(wc -l < "seed/data/$m.csv"); b=$(wc -l < "store/data/$m.csv")
-            [ "$a" = "$b" ] || { echo "::error::$m: seeded $b lines, branch has $a"; exit 1; }
-            echo "Seeded $m: $((a - 1)) rows"
-          done
-          rm -rf seed
+          path: store
 
       - name: Fetch traffic
         env:
@@ -208,6 +166,8 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
+  # Failure issue, assigned so GitHub emails the assignee. GitHub also emails
+  # the person who last changed the cron line when a scheduled run fails.
   alert:
     needs: [collect, deploy]
     if: failure() && github.event_name != 'pull_request'

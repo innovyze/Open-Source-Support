@@ -2,10 +2,55 @@
 import { CONFIG, FULLY_MISSING_PERIODS, RECONSTRUCTED_TOTALS_PERIODS } from './config.js';
 import { formatNumber, formatDate, filterDataByDays } from './utils.js';
 
+function isDateInPeriods(date, periods) {
+    return periods.some(period => date >= period.start && date <= period.end);
+}
+
 function addDays(date, days) {
     const result = new Date(date);
     result.setDate(result.getDate() + days);
     return result;
+}
+
+function aggregateToWeekly(data) {
+    if (data.length === 0) return data;
+
+    const weekMap = new Map();
+
+    data.forEach(point => {
+        const d = new Date(point.date);
+        // Snap to Monday — use UTC methods since CSV dates are parsed as UTC midnight
+        const day = d.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+        const diff = day === 0 ? -6 : 1 - day; // days to roll back to Monday
+        d.setUTCDate(d.getUTCDate() + diff);
+        const weekKey = d.toISOString().slice(0, 10);
+
+        if (!weekMap.has(weekKey)) {
+            weekMap.set(weekKey, {
+                date: new Date(d),
+                total: 0,
+                unique: 0,
+                hasReconstructed: false
+            });
+        }
+
+        const week = weekMap.get(weekKey);
+        if (Number.isFinite(point.total)) week.total += point.total;
+
+        if (isDateInPeriods(point.date, RECONSTRUCTED_TOTALS_PERIODS)) {
+            week.hasReconstructed = true;
+        } else if (Number.isFinite(point.unique)) {
+            week.unique += point.unique;
+        }
+    });
+
+    return Array.from(weekMap.values())
+        .sort((a, b) => a.date - b.date)
+        .map(week => ({
+            date: week.date,
+            total: week.total,
+            unique: week.hasReconstructed ? NaN : week.unique
+        }));
 }
 
 function dismissTooltip() {
@@ -21,8 +66,11 @@ export function drawChart(containerId, data, type, range, visibleSeries = { tota
     const container = document.getElementById(containerId);
     container.innerHTML = '';
 
-    // Data is already weekly (one point per complete Monday-to-Sunday week)
-    const filteredData = filterDataByDays(data, range);
+    let filteredData = filterDataByDays(data, range);
+
+    if (range === 'all') {
+        filteredData = aggregateToWeekly(filteredData);
+    }
 
     if (filteredData.length === 0) {
         container.innerHTML = '<div class="loading">No data available</div>';
@@ -49,10 +97,8 @@ export function drawChart(containerId, data, type, range, visibleSeries = { tota
         .append('g')
         .attr('transform', `translate(${CONFIG.margin.left},${CONFIG.margin.top})`);
 
-    // Points are weeks starting on point.date; hide uniques for any week touching a reconstructed period
     const isUniqueAvailable = (point) =>
-        Number.isFinite(point.unique) &&
-        !RECONSTRUCTED_TOTALS_PERIODS.some(period => point.date <= period.end && addDays(point.date, 6) >= period.start);
+        Number.isFinite(point.unique) && !isDateInPeriods(point.date, RECONSTRUCTED_TOTALS_PERIODS);
 
     const x = d3.scaleTime()
         .domain(d3.extent(filteredData, d => d.date))
@@ -296,7 +342,7 @@ export function drawChart(containerId, data, type, range, visibleSeries = { tota
 
             const tooltip = document.getElementById('tooltip');
             tooltip.classList.add('visible');
-            tooltip.querySelector('.tooltip-date').textContent = `Week of ${formatDate(d.date)}`;
+            tooltip.querySelector('.tooltip-date').textContent = formatDate(d.date);
 
             const label = type === 'views' ? 'Views' : 'Clones';
             let tooltipContent = '';

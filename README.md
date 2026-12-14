@@ -13,7 +13,7 @@
 
 ### 📊 [**View Live Traffic Analytics Dashboard →**](https://innovyze.github.io/Open-Source-Support/)
 
-*Weekly repository views and clones, updated daily*
+*Repository views and clones, updated daily*
 
 ---
 
@@ -210,11 +210,9 @@ Autodesk and related product names are trademarks of Autodesk, Inc. The license 
 
 Curious about repository activity? Check out our [**live analytics dashboard**](https://innovyze.github.io/Open-Source-Support/) to see:
 
-- Weekly views and clones since 2021
+- Daily views and clones since 2021
 - Year-over-year and monthly trends
 - Milestones in the repository's history
-
-The page shows weekly totals only; the daily data stays private.
 
 ---
 

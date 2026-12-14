@@ -3,8 +3,8 @@ export async function loadTrafficData() {
     try {
         const timestamp = Date.now();
         const [views, clones] = await Promise.all([
-            d3.csv(`data/weekly-views.csv?t=${timestamp}`),
-            d3.csv(`data/weekly-clones.csv?t=${timestamp}`)
+            d3.csv(`data/views.csv?t=${timestamp}`),
+            d3.csv(`data/clones.csv?t=${timestamp}`)
         ]);
 
         const viewsData = views.map(d => ({
@@ -22,7 +22,7 @@ export async function loadTrafficData() {
         return { viewsData, clonesData };
     } catch (error) {
         console.error('Error loading data:', error);
-        throw new Error('Failed to load traffic data. Please try again later.');
+        throw new Error('Failed to load traffic data. Please check that CSV files exist in the data/ directory.');
     }
 }
 

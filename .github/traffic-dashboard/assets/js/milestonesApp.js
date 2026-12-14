@@ -1,5 +1,5 @@
 import { loadTrafficData, loadMilestones, aggregateMonthlyViews, aggregateMonthlyClones } from './dataLoader.js';
-import { dataThroughText } from './utils.js';
+import { formatDate } from './utils.js';
 
 let monthlyData = [];
 let monthlyViewsData = [];
@@ -354,7 +354,12 @@ async function init() {
         const lastUpdatedEl = document.getElementById('lastUpdated');
         if (lastUpdatedEl) {
             const viewsData = trafficData.viewsData;
-            lastUpdatedEl.textContent = dataThroughText(viewsData[viewsData.length - 1]?.date);
+            if (viewsData.length > 0) {
+                const lastDate = viewsData[viewsData.length - 1].date;
+                lastUpdatedEl.textContent = `Last updated: ${formatDate(lastDate)}`;
+            } else {
+                lastUpdatedEl.textContent = 'Last updated: No data';
+            }
         }
 
         const metricLabel = document.getElementById('metricLabel');

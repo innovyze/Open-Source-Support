@@ -13,19 +13,8 @@ export function formatDate(date) {
     return date.toLocaleDateString('en-US', { 
         year: 'numeric', 
         month: 'short', 
-        day: 'numeric',
-        timeZone: 'UTC' // CSV dates are UTC midnight
+        day: 'numeric' 
     });
-}
-
-// Points are complete Monday-to-Sunday weeks dated by their Monday
-export function dataThroughText(weekStart) {
-    if (!(weekStart instanceof Date) || Number.isNaN(weekStart.getTime())) {
-        return 'Data through: no data';
-    }
-    const sunday = new Date(weekStart);
-    sunday.setUTCDate(sunday.getUTCDate() + 6);
-    return `Data through ${formatDate(sunday)}`;
 }
 
 export function filterDataByDays(data, days) {

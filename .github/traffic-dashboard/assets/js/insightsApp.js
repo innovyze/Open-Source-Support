@@ -8,7 +8,7 @@ import {
     computeYoYGrowth,
     computeYTDComparison
 } from './insightsEngine.js';
-import { dataThroughText, formatDate, formatNumber } from './utils.js';
+import { formatDate, formatNumber } from './utils.js';
 
 let appState = null;
 
@@ -126,7 +126,7 @@ function updateSummaryCards(viewsData, clonesData) {
     const viewsYTD = computeYTDComparison(viewsData);
     const clonesYTD = computeYTDComparison(clonesData);
     const cloneRate = computeCloneRate(viewsData, clonesData);
-    const avg30d = computeRollingAverage(viewsData, 28);
+    const avg30d = computeRollingAverage(viewsData, 30);
 
     const viewsYtdValue = document.getElementById('viewsYtdValue');
     const viewsYtdBadge = document.getElementById('viewsYtdBadge');
@@ -155,7 +155,7 @@ function updateSummaryCards(viewsData, clonesData) {
     avg30dValue.textContent = formatNumber(Math.round(avg30d.currentAvg));
     setBadge(avg30dBadge, avg30d.growthPct, formatSignedPercent(avg30d.growthPct, 0));
     avg30dContext.textContent = avg30d.previousYear
-        ? `vs ${formatNumber(Math.round(avg30d.previousAvg))} avg/week in same window ${avg30d.previousYear}`
+        ? `vs ${formatNumber(Math.round(avg30d.previousAvg))} avg/day in same window ${avg30d.previousYear}`
         : 'No previous-year baseline available';
 
     const cloneRateValue = document.getElementById('cloneRateValue');
@@ -187,9 +187,8 @@ function drawYearlyChart(yearlyData, latestDate) {
 
     const latestYear = latestDate?.getFullYear();
     const daysInYear = latestYear && new Date(latestYear, 1, 29).getDate() === 29 ? 366 : 365;
-    // latestDate is the Monday of the last complete week; count through its Sunday
     const dayOfYear = latestDate
-        ? Math.floor((latestDate - new Date(latestYear, 0, 0)) / (1000 * 60 * 60 * 24)) + 6
+        ? Math.floor((latestDate - new Date(latestYear, 0, 0)) / (1000 * 60 * 60 * 24))
         : null;
 
     const chartRows = yearlyData.map(row => {
@@ -326,7 +325,7 @@ function drawYearlyChart(yearlyData, latestDate) {
 
     const currentYearRow = chartRows.find(row => row.isCurrentYear && row.projectedTotal);
     if (currentYearRow && latestDate) {
-        noteEl.textContent = `Striped bar for ${currentYearRow.year} projects full-year pace from ${dataThroughText(latestDate).replace("Data through", "data through")}.`;
+        noteEl.textContent = `Striped bar for ${currentYearRow.year} projects full-year pace from data through ${formatDate(latestDate)}.`;
     } else {
         noteEl.textContent = 'Year bars show total annual views.';
     }
@@ -394,7 +393,7 @@ function renderMonthlyTable(monthlyData, latestYear) {
                 <tr>
                     <th>Month</th>
                     <th>Views</th>
-                    <th>Avg/week</th>
+                    <th>Avg/Day</th>
                     <th>vs Last Year</th>
                 </tr>
             </thead>
@@ -405,7 +404,7 @@ function renderMonthlyTable(monthlyData, latestYear) {
     `;
     tableEl.scrollTop = 0;
 
-    noteEl.textContent = 'Weeks count in the month of their Monday. Months labeled "gap" include workflow outage periods with incomplete coverage.';
+    noteEl.textContent = 'Months labeled "gap" include workflow outage periods with incomplete daily coverage.';
 }
 
 function render() {
@@ -452,7 +451,9 @@ async function init() {
 
         const lastUpdatedEl = document.getElementById('lastUpdated');
         if (lastUpdatedEl) {
-            lastUpdatedEl.textContent = dataThroughText(latestDate);
+            lastUpdatedEl.textContent = latestDate
+                ? `Last updated: ${formatDate(latestDate)}`
+                : 'Last updated: No data';
         }
     } catch (error) {
         console.error('Error initializing insights page:', error);

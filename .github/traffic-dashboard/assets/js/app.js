@@ -1,7 +1,7 @@
 // Main application module
 import { loadTrafficData } from './dataLoader.js';
 import { drawChart } from './chart.js';
-import { formatNumber, calculateStats, dataThroughText } from './utils.js';
+import { formatNumber, formatDate, calculateStats } from './utils.js';
 
 let viewsData = [];
 let clonesData = [];
@@ -99,7 +99,12 @@ async function init() {
         // Update last updated date
         const lastUpdatedEl = document.getElementById('lastUpdated');
         if (lastUpdatedEl) {
-            lastUpdatedEl.textContent = dataThroughText(viewsData[viewsData.length - 1]?.date);
+            if (viewsData.length > 0) {
+                const lastDate = viewsData[viewsData.length - 1].date;
+                lastUpdatedEl.textContent = `Last updated: ${formatDate(lastDate)}`;
+            } else {
+                lastUpdatedEl.textContent = 'Last updated: No data';
+            }
         }
 
     } catch (error) {
