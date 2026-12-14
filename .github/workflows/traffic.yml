@@ -44,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      HAS_PAT: ${{ secrets.TRAFFIC_ACTION_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,7 +60,11 @@ jobs:
           sparse-checkout: data
           persist-credentials: false
 
+      # PRs cannot read the App key; once the personal token is gone the dry run
+      # only builds the site from the stored data.
       - name: Fetch traffic
+        id: fetch
+        if: env.HAS_PAT == 'true'
         env:
           TRAFFIC_ACTION_TOKEN: ${{ secrets.TRAFFIC_ACTION_TOKEN }}
           REPOSITORY_NAME: ${{ github.repository }}
@@ -66,6 +72,7 @@ jobs:
         run: python3 .github/scripts/collect_traffic.py
 
       - name: Merge into scratch copy
+        if: steps.fetch.outcome == 'success'
         run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 3
 
       - name: Build site
@@ -90,7 +97,12 @@ jobs:
         with:
           client-id: ${{ vars.TRAFFIC_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRAFFIC_APP_PRIVATE_KEY }}
-          repositories: ${{ github.event.repository.name }}
+          # no owner/repositories: the token covers only this repository
+
+      - name: Show which token is used
+        env:
+          MODE: ${{ steps.app.outcome == 'success' && 'GitHub App' || 'personal token (legacy)' }}
+        run: echo "Token used for the traffic API - $MODE"
 
       - name: Log personal token expiry (date only)
         if: steps.app.outcome != 'success'
