@@ -2,7 +2,7 @@
 
 Automates a **full sync** to a **new** `.gdb` when **File Geodatabase** / **Enterprise Geodatabase** ODEC export is only available in the IAM UI, not via Ruby to GDB directly.
 
-### Client options (pick one ingest path)
+### Ingest path (pick one)
 
 | Goal | UI script | Exchange script | Batch helper |
 |------|-----------|-----------------|--------------|
@@ -108,7 +108,7 @@ Practical alternatives for a **separate ingest script** after ODEC → SHP:
 
 | Approach | Esri licence | Notes |
 |----------|--------------|--------|
-| [ingest_shp_to_file_gdb_arcgis.py](./ingest_shp_to_file_gdb_arcgis.py) (`arcpy`) | ArcGIS Pro | Best match to Esri tooling; same as your current chain. |
+| [ingest_shp_to_file_gdb_arcgis.py](./ingest_shp_to_file_gdb_arcgis.py) (`arcpy`) | ArcGIS Pro | Best match to Esri tooling; same workflow as the **ArcGIS Pro** scripts and batch helpers at the top of this readme. |
 | [ingest_shp_to_file_gdb_ogr.py](./ingest_shp_to_file_gdb_ogr.py) (GDAL **OpenFileGDB**) | **None** on the ingest machine | Needs **GDAL 3.6+** with write support and `ogr2ogr` on PATH (OSGeo4W, QGIS, etc.). |
 | ODEC UI **File Geodatabase** | None (IAM bundled writer) | Full field mapping and GDB behaviour, but **manual / not scriptable** today. |
 | **GeoPackage** (`.gpkg`) instead of `.gdb` | None | Open standard; `ogr2ogr -f GPKG out.gpkg in.shp` — use if consumers accept GPKG. |
@@ -123,7 +123,7 @@ The batch file looks for `ogr2ogr` on PATH or under `C:\OSGeo4W\bin\`, runs the 
 
 The batch defaults to **QGIS** at `C:\Program Files\QGIS 4.0.3` and runs `bin\o4w_env.bat` before `ogr2ogr` (required so GDAL can read shapefiles). Edit `QGIS_ROOT` at the top of the batch file if your install path differs.
 
-If the window previously flashed and closed instantly, **`python` was likely not on PATH**; the current batch uses QGIS’s `ogr2ogr` directly and does not require Python.
+If a console window closes immediately with no message, **`python` was likely not on PATH**; this batch uses QGIS’s `ogr2ogr` directly and does not require Python.
 
 You cannot call IAM’s internal File GDB exporter from a standalone script; the workable pattern remains **Ruby → SHP**, then **Pro** or **GDAL** for the `.gdb` step.
 
