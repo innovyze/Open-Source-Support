@@ -60,7 +60,7 @@ df
 
 #create the gauged inflow xpx 
 xpx_path = './data/gauged.xpx'
-long_csv_path = r"C:\tmp\gauged\long.csv" #'./data/long.csv'
+long_csv_path = './data/long.csv' #'./data/long.csv'
 file_format = 'inflow'
 hms_csv.gauged_inflow_xpx(xpx_path, long_csv_path, file_format, station_field='STATION')
 
