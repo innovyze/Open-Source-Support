@@ -73,7 +73,7 @@ jobs:
 
       - name: Merge into scratch copy
         if: steps.fetch.outcome == 'success'
-        run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 3
+        run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 5
 
       - name: Build site
         run: python3 .github/scripts/build_traffic_site.py store/data _site
@@ -135,10 +135,15 @@ jobs:
           TRAFFIC_OUT_DIR: fetched
         run: python3 .github/scripts/collect_traffic.py
 
+      # The freshness check fails this step after the files are written; Save data
+      # still runs so a stale-looking fetch never loses the rows it did return.
+      # At 01:30 UTC the newest day is usually 2-3 days old; 5 avoids false alerts.
       - name: Merge
-        run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 3
+        id: merge
+        run: python3 .github/scripts/merge_traffic.py fetched store/data --max-age-days 5
 
       - name: Save data
+        if: success() || steps.merge.outcome == 'failure'
         working-directory: store
         run: |
           git add data/views.csv data/clones.csv
